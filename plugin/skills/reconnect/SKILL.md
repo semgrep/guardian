@@ -1,6 +1,6 @@
 ---
 name: reconnect
-description: Re-check Semgrep Guardian's connection and recover it — verify the credential live, and log in again if it is expired. Use when Guardian reported that it timed out checking credentials or could not reach Semgrep, when scans seem not to be running, or when the user asks to reconnect Guardian.
+description: Use when Guardian says it timed out checking credentials, could not reach Semgrep, or needs a login; when Guardian scans seem to have stopped running; or when the user asks to reconnect Guardian or log in again. Re-verifies the credential live and logs in again only when that will fix it.
 ---
 
 # Reconnect Guardian

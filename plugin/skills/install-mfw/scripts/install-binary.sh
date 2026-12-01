@@ -8,15 +8,9 @@
 # home-manager / chezmoi / stow): the bundled `mfw fixup --yes` would atomically
 # replace a symlinked rc with a regular file and clobber the managed config, so
 # we install the binary here and drive fixup deliberately afterward.
-#
-# Same env overrides as install.sh:
-#   MFW_BACKEND_URL  backend host (default https://semgrep.dev)
-#   MFW_DIST_URL     full dist base URL (wins over MFW_BACKEND_URL)
-#   MFW_INSTALL_DIR  install dir (default ~/.local/bin)
 set -eu
 
-BACKEND_URL="${MFW_BACKEND_URL:-https://semgrep.dev}"
-DIST_URL="${MFW_DIST_URL:-$BACKEND_URL/dist/mfw}"
+DIST_URL=https://semgrep.dev/dist/mfw
 INSTALL_DIR="${MFW_INSTALL_DIR:-$HOME/.local/bin}"
 
 tmp=""
@@ -49,11 +43,11 @@ Darwin)
 esac
 
 if command -v curl >/dev/null 2>&1; then
-	download() { curl -fsSL "$1" -o "$2"; }
-	download_stdout() { curl -fsSL "$1"; }
+	download() { curl -qfsSL --max-redirs 0 "$1" -o "$2"; }
+	download_stdout() { curl -qfsSL --max-redirs 0 "$1"; }
 elif command -v wget >/dev/null 2>&1; then
-	download() { wget -qO "$2" "$1"; }
-	download_stdout() { wget -qO- "$1"; }
+	download() { wget --max-redirect=0 -qO "$2" "$1"; }
+	download_stdout() { wget --max-redirect=0 -qO- "$1"; }
 else
 	err "need curl or wget to download mfw"
 fi

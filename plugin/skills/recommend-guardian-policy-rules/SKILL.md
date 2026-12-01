@@ -1,6 +1,6 @@
 ---
 name: recommend-guardian-policy-rules
-description: Recommend Semgrep rules to add to the organization's Guardian policy for a repository — pull the rules Guardian runs now, gather candidates from the repo's existing findings and the org's custom rules, rank them for Guardian, let the user pick, and turn the picks on through the Semgrep MCP. Use when someone wants Guardian to catch more, asks which rules Guardian should run, or wants to tune or customize the Guardian policy for a repo.
+description: Use when the user wants Guardian to catch more of what Semgrep already flags in a repository — asks which rules Guardian should run, wants to tune or extend the organization's Guardian policy, or sees agents writing issues that CI scans report but Guardian lets through — or wants to turn off an organization policy rule that blocks code that is fine. Ranks candidate rules from the repo's existing findings and the org's custom rules, lets the user pick, and turns the picks on or off for the whole organization through the Semgrep MCP. Not for a new pattern no existing rule covers (add-and-validate-guardian-developer-semgrep-rule).
 ---
 
 # Recommend rules for the Guardian policy

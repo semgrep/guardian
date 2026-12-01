@@ -5,6 +5,8 @@
   },
   "description": "Semgrep Guardian: Scans agent-generated code for security vulnerabilities.",
   "displayName": "Semgrep Guardian",
+  "homepage": "https://github.com/semgrep/guardian",
+  "license": "SEE LICENSE IN LICENSE",
   "name": "semgrep",
-  "version": "2.10.45"
+  "version": "2.10.94"
 }
