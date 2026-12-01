@@ -1,6 +1,6 @@
 ---
 name: remove-guardian-developer-semgrep-rule
-description: Remove a custom Semgrep rule from Guardian — list what is installed, work out which file holds the rule, and delete or edit it out of the user or repo rules directory. Use when someone wants Guardian to stop flagging something, asks to remove, delete or disable a custom rule, or wants to clear room under the rule limit.
+description: Use when a local Guardian rule (a developer rule under ~/.semgrep/guardian-rules/ or <repo>/.semgrep/guardian-rules/) is no longer wanted — it blocks code that is fine, the convention behind it has changed, or the user asks to remove, delete or disable it — or when Guardian blocks writes because a developer rule is invalid or there are more developer rules on disk than the deployment allows. Finds the file holding the rule and deletes or disables it. Not for findings from the organization's Guardian policy, which this skill does not change.
 ---
 
 # Remove a custom Semgrep rule
@@ -13,6 +13,11 @@ Custom rules are plain files in two directories, both read on every scan:
 There is no removal tool, because there is nothing to undo in a service: taking
 a rule off disk is the whole of it. What matters is removing the *right* one, and
 knowing who else loses it.
+
+When calling the rule tools, pass `directory` as the absolute path to the current
+working directory, especially in Codex. The plugin MCP server may start outside
+the project. Listing outside a git repository still reports user rules. Use the
+same directory for adding and listing repository rules.
 
 ## Step 1 — List what is there
 

@@ -1,6 +1,6 @@
 ---
 name: add-and-validate-guardian-developer-semgrep-rule
-description: write a custom semgrep rule with the user, add it to guardian in either user or repo scope, and prove it fires by writing a file that should trip it. use when someone wants guardian to catch something it currently misses, asks to write or add a semgrep rule, or wants a project convention enforced on the code claude writes.
+description: Use when the user wants to stop agents from repeating a bug, failure or bad code pattern by adding a new rule of their own for it, or asks to add a custom rule to Guardian. Writes the pattern as a Semgrep rule that Guardian checks as agents write or edit files, for this repository or for this user, and tests that it fires. Not for enabling existing Semgrep rules (recommend-guardian-policy-rules) or removing a rule (remove-guardian-developer-semgrep-rule).
 ---
 
 # write a semgrep rule and add it to guardian
@@ -23,6 +23,11 @@ how you find out.
 **a file can hold one rule or a `rules:` list.** a file that fails to parse is
 rejected whole, so rules kept in one file are sent together or not at all. this
 skill writes one rule per file, which keeps that blast radius at one rule.
+
+When calling the rule tools, pass `directory` as the absolute path to the current
+working directory, especially in Codex. The plugin MCP server may start outside
+the project. Listing outside a git repository still reports user rules. Use the
+same directory for adding and listing repository rules.
 
 ## step 1 — check the feature is on
 
