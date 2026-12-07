@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|Bash|apply_patch",
+        "matcher": "Write|Edit|Bash|PowerShell|apply_patch",
         "hooks": [
           {
             "type": "command",
@@ -14,7 +14,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|Bash|apply_patch",
+        "matcher": "Write|Edit|Bash|PowerShell|apply_patch",
         "hooks": [
           {
             "type": "command",
@@ -52,6 +52,18 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/hook\" auto UserPromptSubmit",
+            "commandWindows": "& \"$env:CLAUDE_PLUGIN_ROOT\\scripts\\hook.exe\" auto UserPromptSubmit",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
@@ -68,6 +80,14 @@
             "async": true,
             "asyncRewake": true,
             "timeout": 600
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/hook\" auto ShadowReview --async",
+            "commandWindows": "& \"$env:CLAUDE_PLUGIN_ROOT\\scripts\\hook.exe\" auto ShadowReview --async",
+            "async": true,
+            "asyncRewake": true,
+            "timeout": 980
           }
         ]
       }

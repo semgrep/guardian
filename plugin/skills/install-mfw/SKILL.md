@@ -1,29 +1,22 @@
 ---
 name: install-mfw
-description: Install the mfw (Semgrep Malware Firewall) CLI via the curl|sh installer and walk the user through setup — trust store, PATH shims, shell integration, and the background daemon — asking questions at real decision points. Detects when the user's shell rc files are *managed* (symlinked into nix / home-manager / chezmoi / GNU stow / a dotfiles git repo) and, instead of clobbering them, adds mfw's source line to the right source-of-truth. Use when the user wants to install, set up, or onboard mfw on this machine.
+description: Use when the user wants to install, set up or onboard mfw (Semgrep Malware Firewall) on this machine. Runs the installer and walks through the trust store, PATH shims, shell integration and background daemon, asking only at real decision points, and leaves shell rc files managed by nix, home-manager, chezmoi, GNU stow or a dotfiles repo intact by editing their source instead.
+disable-model-invocation: true
 allowed-tools:
   - AskUserQuestion
   - Read
-  - Edit
-  - Write
   - Bash(uname:*)
   - Bash(command -v *)
-  - Bash(sh ${CLAUDE_SKILL_DIR}/scripts/*)
-  - Bash(${CLAUDE_SKILL_DIR}/scripts/*)
-  - Bash(curl -fsSL https://*/dist/mfw/install.sh | sh)
+  - Bash(sh ${CLAUDE_SKILL_DIR}/scripts/inspect-shell-config.sh)
+  - Bash(sh ${CLAUDE_SKILL_DIR}/scripts/install-binary.sh)
   - Bash(mfw *)
   - Bash(~/.local/bin/mfw *)
-  - Bash(sudo mfw *)
   - Bash(readlink *)
   - Bash(realpath *)
   - Bash(ls -l *)
   - Bash(stat *)
   - Bash(grep *)
   - Bash(head *)
-  - Bash(home-manager *)
-  - Bash(darwin-rebuild *)
-  - Bash(nixos-rebuild *)
-  - Bash(chezmoi *)
 ---
 
 # Install mfw
@@ -32,9 +25,7 @@ Install and set up the **mfw** client — Semgrep's Malware Firewall, a local MI
 proxy that gates package-manager downloads (pip / npm / pnpm / uv / cargo / maven
 / gem / nuget / composer / go) on Semgrep's backend before bytes hit disk.
 
-`$ARGUMENTS` may carry a backend/dist URL override (e.g. `https://example.semgrep.dev`)
-or `--store system`. Default backend is `https://semgrep.dev` (mfw is distributed
-off prod). If empty, use the defaults.
+The optional argument is `--store system`. Always download from `https://semgrep.dev/dist/mfw/`.
 
 Your job: drive the install end to end, **ask the user only at genuine decision
 points** (via `AskUserQuestion`), and — the part that needs care — never edit a
@@ -60,7 +51,7 @@ is fine; only stop for the choices below).
 1. `uname -s` and `uname -m`. Supported: **Linux** `x86_64`/`aarch64`, **macOS**
    `arm64` (Apple silicon). If it's Windows, or Intel macOS, **stop**: there is no
    published build — tell the user plainly.
-2. `command -v curl` (or `wget`). If neither, stop and say so.
+2. Check for `curl`. The binary-only installation for managed shell configs also supports `wget`.
 3. `command -v mfw` — if already installed, this is an idempotent re-run / upgrade;
    carry on (fixup self-heals).
 
@@ -96,10 +87,8 @@ use the standard installer — it downloads, verifies, and runs `mfw fixup`, cor
 editing the real rc file:
 
 ```
-curl -fsSL https://semgrep.dev/dist/mfw/install.sh | sh
+curl -qfsSL --max-redirs 0 https://semgrep.dev/dist/mfw/install.sh | env MFW_BACKEND_URL=https://semgrep.dev MFW_DIST_URL=https://semgrep.dev/dist/mfw sh
 ```
-
-(Swap the host if `$ARGUMENTS`/env gave an override: `…/<host>/dist/mfw/install.sh`.)
 
 `install.sh` reconnects a TTY (`mfw fixup </dev/tty`) so a human running it in a
 terminal gets the interactive prompts, and falls back to `mfw fixup --yes` when
@@ -119,8 +108,7 @@ sh ${CLAUDE_SKILL_DIR}/scripts/install-binary.sh
 `mfw fixup` here runs non-interactively (no TTY), so it writes
 `~/.semgrep/mfw/rc-setup.sh`, installs certs/shims/daemon, and **prints** the
 shell lines instead of editing your rc — exactly what we want. We handle login in
-Step 6 and the shell hook in Step 4. (Pass an override URL with
-`--backend-url <url>` if one was given.)
+Step 6 and the shell hook in Step 4.
 
 Use `~/.local/bin/mfw` for subsequent calls in case `~/.local/bin` isn't on PATH
 in this session yet.

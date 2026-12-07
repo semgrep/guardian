@@ -1,5 +1,55 @@
 # Changelog
 
+## 2.10.0
+- The first tool call of a session is also blocked, once, when the machine's Node.js is affected by
+  the October 2026 Node.js security release (below 26.12.1, 24.22.1 or 22.23.4, or any
+  end-of-life line), so the user hears about it. Spans record `node.version` and `node.vulnerable`.
+  `SEMGREP_GUARDIAN_NODE_CHECK=off` turns the check off
+- Spans record `php.check` and `node.check` (`ok`, `opted_out`, `skipped`, `missing`, `timeout`,
+  `failed` or `unparsed`), so a missing version can be told apart from an opt-out or a slow startup
+- The vulnerable-PHP and Node.js warning shown to the user no longer includes the "Tell the user
+  before continuing" instruction meant for Claude
+- Guardian Shadow can ask the server to run an experimental reviewer alongside a review, when the
+  server lists experiments for the deployment; nothing extra is shown or waited for. Shadow spans
+  record which experiment was requested, or `none`, in `shadow.experiment.name`. An experiment can
+  also send its own choice of supporting files, as a delta that carries only files the review did
+  not already include; it is dropped (`shadow.experiment.skipped`) when the changed files no
+  longer match or the request would exceed the size limit
+- Guardian Shadow no longer repeats itself: an unchanged working tree is not reviewed again, and a
+  finding already shown in the session is not shown again after later edits. Shadow spans record
+  `shadow.findings.repeated` and `shadow.findings.near_miss`, and reviews end `unchanged` or
+  `repeated` when nothing new was shown
+- Added a `status` tool that re-checks Guardian's credentials live, without the startup check's
+  time limit, and says what to do next. The "timed out checking your credentials" and "could not
+  reach Semgrep" startup messages now end with "Ask me to check Guardian status."
+- Added a `/semgrep:reconnect` skill that runs that check and logs you in again if the credential
+  has expired, and tells you to run `/mcp reconnect plugin:semgrep:guardian` if the Guardian
+  server itself is not running
+- The `status` tool's span now records `status.state`, `status.timed_out`, `status.refresh_failed`
+  and `auth.error`, so we can see how often users hit each state
+- A shell command no longer reports findings that were already there as new when it writes
+  through a `cd`, a script or a package manager: inside a git repository Guardian snapshots the
+  working tree around the command and diffs it, so every file it changed is scanned against its
+  previous content, and the command-string parser only runs outside a repository. Files git does
+  not track (gitignored, in a submodule, marked assume-unchanged or skip-worktree) are not scanned
+  there. `SEMGREP_GUARDIAN_GIT_SNAPSHOT=0` turns this off
+- Line endings no longer make an existing finding read as new: a CRLF file compares equal to its
+  LF baseline, as git stores one under `core.autocrlf`
+- `SEMGREP_GUARDIAN_TOKEN_COMMAND` names a program that prints a Semgrep OAuth token, for
+  environments that already hold one, such as Coder external auth. While it is set, Guardian uses
+  only that token, runs the program again when it is refused, and never opens a browser to log in.
+  The token is an OAuth token, so while OAuth is switched off for the deployment, Guardian does not
+  run the program. The `whoami` tool reports `is_token_command_set` while it is in use
+
+## 2.9.0
+- Guardian now includes ai based detection (private beta)
+
+## 2.8.0
+- Fixed hooks failing with an unknown `--async` argument after updating the plugin to 2.7.0 while
+  a 2.6.0 binary was still installed; the self-update hook failed the same way, so it could never
+  recover on its own. The plugin now ignores any downloaded binary older than itself and installs
+  a current one at the next session start, even with auto-update turned off
+
 ## 2.7.0
 - Findings from a scan still running when Claude Code or Codex ends its turn now wake the agent
   when the scan finishes, instead of waiting for the next prompt; Stop no longer holds the end of
@@ -19,6 +69,7 @@
   client secret, into telemetry or hook output
 - Edits and shell commands no longer wait on a round trip to Semgrep before every hook: the
   deployment scans are attributed to is cached with the rest of the deployment details
+- Add support for PowerShell hooks, including on Windows
 
 ## 2.5.1
 
