@@ -1,20 +1,18 @@
 #!/bin/sh
-# Binary-only mfw install: resolve the latest version, download + SHA-256-verify
-# the asset for this platform, install it to ~/.local/bin/mfw, and STOP — it does
-# NOT run `mfw fixup`.
+# Binary-only mfw install: download the pinned version for this platform, check it
+# against the pinned SHA-256, install it to ~/.local/bin/mfw, and STOP — it does
+# NOT run `mfw fixup`; the skill asks first and drives fixup itself.
 #
-# This is a trimmed mirror of the published install.sh (curl|sh). The skill uses
-# it when the user's shell rc files are *managed* (symlinked into nix /
-# home-manager / chezmoi / stow): the bundled `mfw fixup --yes` would atomically
-# replace a symlinked rc with a regular file and clobber the managed config, so
-# we install the binary here and drive fixup deliberately afterward.
+# Pinned rather than resolved from the dist host's version and checksum files:
+# those are served by the same host as the binary, so they cannot vouch for it.
 set -eu
 
 DIST_URL=https://semgrep.dev/dist/mfw
+VERSION=0.10.2
 INSTALL_DIR="${MFW_INSTALL_DIR:-$HOME/.local/bin}"
 
 tmp=""
-cleanup() { [ -n "$tmp" ] && rm -rf "$tmp"; }
+cleanup() { if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; }
 trap cleanup EXIT
 
 err() {
@@ -27,14 +25,23 @@ arch="$(uname -m)"
 case "$os" in
 Linux)
 	case "$arch" in
-	x86_64 | amd64) platform_tag="linux_x86_64" ;;
-	aarch64 | arm64) platform_tag="linux_aarch64" ;;
+	x86_64 | amd64)
+		platform_tag="linux_x86_64"
+		sha256=4db0fe3b80ace3b7db161dca7549dad3fedab5dc7060483f1243ab887963f2a6
+		;;
+	aarch64 | arm64)
+		platform_tag="linux_aarch64"
+		sha256=07a5f4145a5aec771cadbdca207c16e8073d3ade15949da0b765b3fa7460a5f1
+		;;
 	*) err "unsupported Linux architecture: $arch" ;;
 	esac
 	;;
 Darwin)
 	case "$arch" in
-	arm64 | aarch64) platform_tag="macosx_11_0_arm64" ;;
+	arm64 | aarch64)
+		platform_tag="macosx_11_0_arm64"
+		sha256=a7584bd4784525a5b08176aa5deb14f6fc4169ae58050e0b6aad756b34bcd564
+		;;
 	x86_64) err "no x86_64 macOS build is published; mfw requires Apple silicon" ;;
 	*) err "unsupported macOS architecture: $arch" ;;
 	esac
@@ -44,38 +51,42 @@ esac
 
 if command -v curl >/dev/null 2>&1; then
 	download() { curl -qfsSL --max-redirs 0 "$1" -o "$2"; }
-	download_stdout() { curl -qfsSL --max-redirs 0 "$1"; }
 elif command -v wget >/dev/null 2>&1; then
 	download() { wget --max-redirect=0 -qO "$2" "$1"; }
-	download_stdout() { wget --max-redirect=0 -qO- "$1"; }
 else
 	err "need curl or wget to download mfw"
 fi
 
-VERSION="$(download_stdout "$DIST_URL/LATEST" | tr -d '[:space:]')"
-[ -n "$VERSION" ] || err "could not resolve the latest version from $DIST_URL/LATEST"
 asset="mfw-$VERSION-$platform_tag"
 
-if [ -x "$INSTALL_DIR/mfw" ]; then
-	installed="$("$INSTALL_DIR/mfw" --version 2>/dev/null | awk '{print $2}')" || installed=""
-	if [ "$installed" = "$VERSION" ]; then
-		echo "mfw $VERSION already installed at $INSTALL_DIR/mfw (no fixup run)"
+sha256_of() {
+	if [ "$os" = "Darwin" ]; then
+		shasum -a 256 "$1" | awk '{print $1}'
+	else
+		sha256sum "$1" | awk '{print $1}'
+	fi
+}
+
+if [ -e "$INSTALL_DIR/mfw" ]; then
+	if [ "$(sha256_of "$INSTALL_DIR/mfw")" = "$sha256" ]; then
+		echo "mfw $VERSION already installed at $INSTALL_DIR/mfw and matches the pinned SHA-256 (no fixup run)"
 		exit 0
+	fi
+	if [ "${1:-}" != "--replace" ]; then
+		echo "$INSTALL_DIR/mfw is not the pinned mfw $VERSION (SHA-256 differs); rerun with --replace to replace it" >&2
+		exit 3
 	fi
 fi
 
 tmp="$(mktemp -d)"
 download "$DIST_URL/$asset" "$tmp/$asset"
-download "$DIST_URL/SHA256SUMS" "$tmp/SHA256SUMS"
-
-grep -E "  ${asset}\$" "$tmp/SHA256SUMS" >"$tmp/SHA256SUMS.one" || true
-[ -s "$tmp/SHA256SUMS.one" ] || err "no SHA256SUMS entry for $asset at $DIST_URL"
+printf '%s  %s\n' "$sha256" "$asset" >"$tmp/expected.sha256"
 (
 	cd "$tmp"
 	if [ "$os" = "Darwin" ]; then
-		shasum -a 256 -c SHA256SUMS.one
+		shasum -a 256 -c expected.sha256
 	else
-		sha256sum -c SHA256SUMS.one
+		sha256sum -c expected.sha256
 	fi
 ) || err "checksum verification failed for $asset"
 
