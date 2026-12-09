@@ -8,9 +8,6 @@ allowed-tools:
   - Bash(uname:*)
   - Bash(command -v *)
   - Bash(sh ${CLAUDE_SKILL_DIR}/scripts/inspect-shell-config.sh)
-  - Bash(sh ${CLAUDE_SKILL_DIR}/scripts/install-binary.sh)
-  - Bash(mfw *)
-  - Bash(~/.local/bin/mfw *)
   - Bash(readlink *)
   - Bash(realpath *)
   - Bash(ls -l *)
@@ -31,29 +28,31 @@ Your job: drive the install end to end, **ask the user only at genuine decision
 points** (via `AskUserQuestion`), and — the part that needs care — never edit a
 **managed** (symlinked) shell rc file in place. Work through the steps in order.
 
-## What fixup will do (state this to the user up front)
+## What the install does
 
-The installer downloads + checksum-verifies the binary to `~/.local/bin/mfw`, then
-`mfw fixup`: ① generates a local CA and **adds it to the OS trust store** (plus, on
-macOS with Homebrew present, into Homebrew's openssl trust dir), ② drops
-package-manager **shim symlinks** in `~/.semgrep/mfw/shims`, ③ writes
-`~/.semgrep/mfw/rc-setup.sh` (PATH + proxy/CA env) and makes your **shell source
-it**, ④ installs a **background daemon** (launchd/systemd/openrc — skipped inside
-containers with no service manager) that runs the proxy and, via `mfw supervise`,
-**auto-updates** mfw on a schedule (on by default). Undo anytime with
-`mfw uninstall` (which also deletes the mfw binary). It is a real,
-system-modifying install — make sure the user is on
-board before you run it (they invoked this skill, so a brief summary + proceeding
-is fine; only stop for the choices below).
+`scripts/install-binary.sh` downloads a pinned mfw version to `~/.local/bin/mfw` and
+checks it against a pinned SHA-256. Then `mfw fixup`: ① generates a local CA and
+**adds it to the OS trust store** (plus, on macOS with Homebrew present, into
+Homebrew's openssl trust dir), ② drops package-manager **shim symlinks** in
+`~/.semgrep/mfw/shims`, ③ writes `~/.semgrep/mfw/rc-setup.sh` (PATH + proxy/CA env)
+and makes your **shell source it**, ④ installs a **background daemon**
+(launchd/systemd/openrc — skipped inside containers with no service manager) that
+runs the proxy. mfw's supervisor would also auto-update mfw on a schedule; this
+skill turns that off, and `mfw upgrade` updates on demand. Undo anytime with
+`mfw uninstall` (which also deletes the mfw binary).
+
+This is a real, system-modifying install. Invoking the skill is not consent to
+fixup: Step 3 asks before running it, and you stop if the user says no.
 
 ## Step 1 — Preconditions
 
 1. `uname -s` and `uname -m`. Supported: **Linux** `x86_64`/`aarch64`, **macOS**
    `arm64` (Apple silicon). If it's Windows, or Intel macOS, **stop**: there is no
    published build — tell the user plainly.
-2. Check for `curl`. The binary-only installation for managed shell configs also supports `wget`.
-3. `command -v mfw` — if already installed, this is an idempotent re-run / upgrade;
-   carry on (fixup self-heals).
+2. Check for `curl` or `wget`.
+3. `command -v mfw` — if already installed, carry on: the installer keeps
+   `~/.local/bin/mfw` only when it is byte-for-byte the pinned build, and Step 3 asks
+   before replacing any other. Fixup self-heals.
 
 ## Step 2 — Inspect the shell config BEFORE installing
 
@@ -82,40 +81,61 @@ Remember the result; it decides Step 3 and Step 4.
 
 ## Step 3 — Install
 
-**If the shell config is PLAIN** (and you don't otherwise need the managed path),
-use the standard installer — it downloads, verifies, and runs `mfw fixup`, correctly
-editing the real rc file:
+1. Install the binary. It is not pre-approved, so the user approves the download
+   when you run it:
 
-```
-curl -qfsSL --max-redirs 0 https://semgrep.dev/dist/mfw/install.sh | env MFW_BACKEND_URL=https://semgrep.dev MFW_DIST_URL=https://semgrep.dev/dist/mfw sh
-```
+   ```
+   sh ${CLAUDE_SKILL_DIR}/scripts/install-binary.sh
+   ```
 
-`install.sh` reconnects a TTY (`mfw fixup </dev/tty`) so a human running it in a
-terminal gets the interactive prompts, and falls back to `mfw fixup --yes` when
-there's no controlling terminal. When *you* run this line through the Bash tool
-there's no TTY, so it takes the `--yes` path: fixup auto-accepts and edits the
-real rc file at mfw's best-guess paths — exactly what we want for a plain config.
+   Exit 3 means `~/.local/bin/mfw` exists but is not the pinned build (another
+   version, or a modified file). Do not run it. Use `AskUserQuestion`: replace it with
+   the pinned, checksum-verified mfw, or stop. On replace, rerun the script with
+   `--replace`. On stop, tell the user nothing changed and end.
 
-**If the shell config is MANAGED**, do **not** run the bundled fixup (it would
-clobber the symlink). Install the binary only, then drive fixup with shell edits
-turned off:
+2. **Ask before fixup.** Use `AskUserQuestion` to ask whether to run `mfw fixup`,
+   listing what will happen: turn off mfw's auto-update, then ① add a local CA to
+   the OS trust store (and Homebrew's openssl trust dir when brew is present),
+   ② put package-manager shims in
+   `~/.semgrep/mfw/shims`, ③ write `~/.semgrep/mfw/rc-setup.sh` and make the shell
+   source it (for a managed config, through Step 4 instead), ④ install a background
+   daemon that runs the proxy. Proceed only on yes. On no, stop: tell the user the
+   binary is at `~/.local/bin/mfw`, nothing else changed, and they can run
+   `mfw fixup` themselves later.
 
-```
-sh ${CLAUDE_SKILL_DIR}/scripts/install-binary.sh
-~/.local/bin/mfw fixup --skip-login
-```
+3. Turn off mfw's auto-update. The background supervisor reads it from mfw's
+   config file, not from this shell's environment, so set it there before fixup
+   starts the supervisor:
 
-`mfw fixup` here runs non-interactively (no TTY), so it writes
-`~/.semgrep/mfw/rc-setup.sh`, installs certs/shims/daemon, and **prints** the
-shell lines instead of editing your rc — exactly what we want. We handle login in
-Step 6 and the shell hook in Step 4.
+   ```
+   ~/.local/bin/mfw config set auto_update false
+   ```
+
+4. Run fixup. You have no TTY, so mfw cannot prompt; the flags decide.
+   - **Plain** shell config: `--yes` lets fixup edit the real rc file at its
+     best-guess paths. `--yes` never runs `sudo`.
+
+     ```
+     ~/.local/bin/mfw fixup --yes --skip-login
+     ```
+
+   - **Managed** shell config: leave out `--yes`. Without a TTY, fixup writes
+     `rc-setup.sh`, installs certs/shims/daemon, and **prints** the shell lines
+     instead of editing the rc file, which would clobber the symlink. Step 4 adds
+     the hook to the source of truth.
+
+     ```
+     ~/.local/bin/mfw fixup --skip-login
+     ```
+
+   `--skip-login` leaves login to Step 6.
 
 Use `~/.local/bin/mfw` for subsequent calls in case `~/.local/bin` isn't on PATH
 in this session yet.
 
 ## Step 4 — Shell integration for managed configs
 
-Skip this whole step for plain configs (the installer already did it). For managed
+Skip this whole step for plain configs (`mfw fixup --yes` already did it). For managed
 configs, the only thing the user's shell needs is this exact hook, which sources
 mfw's self-managed env file:
 
@@ -190,15 +210,15 @@ have **them** run it in this session: suggest they type `! mfw login` (or set
    so re-running `mfw fixup` won't fix it.
 3. Summarize what you did, where things live (`~/.semgrep/mfw/`, shims on PATH,
    the managed daemon), and that `mfw uninstall` reverses everything (and deletes
-   the mfw binary). mfw keeps
-   itself updated via the supervisor (auto-update on by default); `mfw upgrade`
-   forces it now and `mfw restart` bounces the daemon.
+   the mfw binary). This skill turned auto-update off, so mfw stays at the
+   installed version until they run `mfw upgrade`;
+   `mfw config set auto_update true` turns it back on. `mfw restart` bounces
+   the daemon.
 
 ## Notes
 
-- Prefer the pre-approved commands above so the user isn't re-prompted. The
-  `curl … | install.sh | sh` line modifies the system — it's expected to need one
-  confirmation; let it.
+- The download and every `mfw` command are deliberately not pre-approved: they
+  change the system, so the user approves each one. Don't work around that.
 - **mfw's own rc-edit prompt** (only shown with a TTY — not when you drive it via
   the Bash tool): for the shell step it batches into one question,
   `Edit them all? [Y]es / [n]o, show me the line to add myself / [s]kip`, and

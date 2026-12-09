@@ -10,15 +10,51 @@ To opt out of default telemetry, add `telemetry: false` to `~/.semgrep/guardian.
 
 Guardian leaves the collector URL override unset by default, so the opt-out above stops trace exports on a default installation. If you or your administrator explicitly set a collector URL, that collector can still receive traces after opt-out, even if the URL points to `telemetry.semgrep.dev`. To stop trace exports entirely, enable the opt-out above, unset `SEMGREP_GUARDIAN_TELEMETRY_URL` in the plugin’s environment, and remove `telemetry_url` from `~/.semgrep/guardian.yml` if present.
 
-**Update** runs in the background at session start. It requests release metadata from `semgrep.dev/dist/guardian` and downloads the Guardian binary for your operating system and architecture when a newer version is available. Before installing it, Guardian verifies the signature on the release manifest with an embedded public key and checks the binary’s SHA-256 digest against the signed manifest.
+This copy of the plugin, the one in Anthropic’s plugin directory, has no **Update** hook and never updates itself. It installs only the Guardian version that matches the plugin’s own version, and runs that one or a newer one that a later update of this plugin installed. On first use it downloads that binary from `semgrep.dev/dist/guardian`, verifies the signature on that version’s release manifest, which ships inside the plugin, with an embedded public key, and checks the binary’s SHA-256 digest against it. A newer Guardian arrives only with a newer plugin version. If Semgrep retires your installed version, Guardian stops with an error until you update the plugin in Claude Code’s `/plugin` manager.
 
 Semgrep builds release binaries using GitHub’s SLSA v1 Build Level 3 workflow pattern. After automated tests pass, a reusable GitHub Actions workflow builds each binary and signs a provenance attestation that links its digest to the source commit and build workflow. A release approver authorizes publication before Semgrep signs the checksum manifest. Reviewers with access to Semgrep’s release repository can verify the attestation and inspect the test results and approval for that release. [GitHub’s SLSA Build Level 3 guidance](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/increase-security-rating)
 
-To turn off automatic updates, set `auto_update: false` in `~/.semgrep/guardian.yml` or set `SEMGREP_GUARDIAN_AUTO_UPDATE=0`. Setting `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` also stops the Update hook before it checks for a release. If Semgrep retires your installed version, Guardian stops with an error until you turn auto-update back on.
+## What each hook does
 
-**StopRewake** waits for scans already in progress when Claude finishes a turn. It reads completed reports from the local session mailbox and returns findings to the Claude session, which can resume to address them. The scanner receives the files during the original scan. Hook timings and outcomes follow the telemetry setting above.
+Guardian registers these hooks. Hook timings and outcomes from each one follow the telemetry setting above.
 
-**ShadowReview** is a background hook. Guardian submits a Shadow review only if Semgrep has enabled the Shadow feature flag for your deployment and you have not opted out locally. A review can run during a session, when a turn ends, or at session end. Each review sends repository and session identifiers, branch and commit, diffs, selected file paths and contents, and applicable prior findings to the configured scanner (by default `scanner.semgrep.ai/api/shadow/review-jobs`). When a separate deployment flag enables prompt collection and telemetry is enabled, recent user prompts can accompany the review. Semgrep’s review service temporarily stores the job input encrypted and deletes that input from the job store on completion. The encrypted result stays available briefly so Guardian can retrieve it. The review can send code excerpts and other review context to a model provider. Set `shadow_opt_out: true` in `~/.semgrep/guardian.yml` to disable Shadow reviews.
+- **SessionStatus** runs when a session starts, resumes or is cleared. It checks with Semgrep that your login still works and shows the result. If Semgrep mail is enabled for you, it also collects messages Semgrep has queued for you.
+- **SessionStart** runs in the background beside SessionStatus. It refreshes your Semgrep login and starts a browser login if you are not logged in.
+- **PreToolUse** runs before Write, Edit, Bash, PowerShell and `apply_patch`. It records the files the tool is about to change, so a later scan can tell new findings from old ones, and hands Claude findings from scans that have finished.
+- **PostToolUse** runs in the background after those tools. It sends the changed files to the scanner as described above.
+- **Stop** runs when Claude finishes a turn. It summarizes what the session scanned and found, from the local session mailbox.
+- **StopRewake** runs in the background beside Stop. It waits for scans still in progress, reads completed reports from the local session mailbox, and returns findings to Claude. It is an `asyncRewake` hook: it can wake an idle Claude session so that Claude addresses the findings without a new prompt from you. It sends nothing beyond what the original scans sent.
+- **ShadowReview** runs in the background beside Stop. It submits a Shadow review as described below. It is also an `asyncRewake` hook, so it can wake an idle Claude session to address the review's findings.
+- **SessionEnd** runs when the session ends. It starts a final Shadow review when Shadow is enabled, sends a summary of the session's hook counts to `telemetry.semgrep.dev` when telemetry is on, and deletes the local session mailbox. When telemetry is on, a later session also deletes mailboxes that sessions ended without this hook left idle for 24 hours.
+
+## Shadow reviews
+
+Guardian submits a Shadow review only if Semgrep has enabled the Shadow feature flag for your deployment and you have not opted out locally. A review can run during a session, when a turn ends, or at session end. Each review sends repository and session identifiers, branch and commit, diffs, selected file paths and contents, and applicable prior findings to the configured scanner (by default `scanner.semgrep.ai/api/shadow/review-jobs`). Semgrep's review service temporarily stores the job input encrypted and deletes that input from the job store on completion. The encrypted result stays available briefly so Guardian can retrieve it. The review can send code excerpts and other review context to a model provider. Set `shadow_opt_out: true` in `~/.semgrep/guardian.yml` to disable Shadow reviews.
+
+**Your prompts are not sent by default.** A Shadow review includes prompts you typed only when all of these hold:
+
+- Semgrep has turned on the `shadow_user_prompts` flag for your organization's deployment. It is off by default, and it applies to the whole deployment, not to individual people.
+- Telemetry is not opted out.
+- The session runs in Claude Code or Codex.
+
+When they hold, ShadowReview reads the session transcript on your machine and keeps the prompts that started turns in which the agent edited, or tried to edit, files. In Claude Code it keeps only prompts Claude Code marks as typed by a person, skips text it flags as not typed by you, and sends no prompts at all from a transcript that does not record who typed them. In Codex it skips turns that Codex records as started by something other than you; in some Codex hosts that don't record who started a turn, messages the host sends on your behalf can be included. It sends at most the 20 most recent of those prompts, cuts each one to 8 KiB, and sends at most 32 KiB of prompt text per review. The prompts travel with the review to the scanner and follow the same storage as the rest of the review input. To keep your prompts from being sent, opt out of telemetry as described above or set `shadow_opt_out: true`.
+
+## Semgrep Malware Firewall (mfw)
+
+The `install-mfw` skill installs mfw only when you run it. mfw is a separate program from Guardian with its own settings in `~/.semgrep/mfw/`.
+
+- For each package download it gates, mfw sends the package's ecosystem, name and version to `semgrep.dev/api/firewall/v1/check-package` with your Semgrep credential. It never sends the package contents or your code.
+- It downloads its list of gated registries and checks for new releases at `semgrep.dev`. The skill turns off automatic updates; `mfw upgrade` updates on demand.
+- `mfw exception request` sends the package and the reason you type to `semgrep.dev`, so an administrator can review it.
+- By default it sends OpenTelemetry traces, logs, metrics and crash reports to `telemetry.semgrep.dev`. These include the packages it checked (ecosystem, name and version), registry hosts, the decision and its timing, mfw's settings, OS and architecture, and your Semgrep user and deployment identifiers. Error text is stripped of URL query strings and your home directory and user name before it is sent. To opt out, run `mfw config set telemetry_enabled false`, or set `MFW_TELEMETRY=0`, `DO_NOT_TRACK=1` or `OTEL_SDK_DISABLED=true` where the mfw daemon runs.
+
+## How long data is kept
+
+- The scanner deletes the working directories for submitted files when each scan finishes. <!-- TODO: retention from fragscan owners -->
+- The Shadow review service deletes job input when the job completes and keeps the encrypted result briefly; Semgrep has not yet published the exact period. <!-- TODO: retention from fragscan owners -->
+- The local session mailbox is deleted at session end. One that a session left behind is deleted after 24 idle hours when telemetry is on.
+- Telemetry retention at `telemetry.semgrep.dev`: not yet published. <!-- TODO: retention for telemetry.semgrep.dev from fragscan owners -->
+- Retention of mfw package checks and exception requests: not yet published. <!-- TODO: retention for mfw package checks and exception requests from mfw owners -->
 
 To stop Guardian scanning, StopRewake, and all other Guardian hooks, disable the Semgrep plugin in Claude Code’s `/plugin` manager and restart the session.
 
