@@ -39,22 +39,12 @@ Guardian submits a Shadow review only if Semgrep has enabled the Shadow feature 
 
 When they hold, ShadowReview reads the session transcript on your machine and keeps the prompts that started turns in which the agent edited, or tried to edit, files. In Claude Code it keeps only prompts Claude Code marks as typed by a person, skips text it flags as not typed by you, and sends no prompts at all from a transcript that does not record who typed them. In Codex it skips turns that Codex records as started by something other than you; in some Codex hosts that don't record who started a turn, messages the host sends on your behalf can be included. It sends at most the 20 most recent of those prompts, cuts each one to 8 KiB, and sends at most 32 KiB of prompt text per review. The prompts travel with the review to the scanner and follow the same storage as the rest of the review input. To keep your prompts from being sent, opt out of telemetry as described above or set `shadow_opt_out: true`.
 
-## Semgrep Malware Firewall (mfw)
-
-The `install-mfw` skill installs mfw only when you run it. mfw is a separate program from Guardian with its own settings in `~/.semgrep/mfw/`.
-
-- For each package download it gates, mfw sends the package's ecosystem, name and version to `semgrep.dev/api/firewall/v1/check-package` with your Semgrep credential. It never sends the package contents or your code.
-- It downloads its list of gated registries and checks for new releases at `semgrep.dev`. The skill turns off automatic updates; `mfw upgrade` updates on demand.
-- `mfw exception request` sends the package and the reason you type to `semgrep.dev`, so an administrator can review it.
-- By default it sends OpenTelemetry traces, logs, metrics and crash reports to `telemetry.semgrep.dev`. These include the packages it checked (ecosystem, name and version), registry hosts, the decision and its timing, mfw's settings, OS and architecture, and your Semgrep user and deployment identifiers. Error text is stripped of URL query strings and your home directory and user name before it is sent. To opt out, run `mfw config set telemetry_enabled false`, or set `MFW_TELEMETRY=0`, `DO_NOT_TRACK=1` or `OTEL_SDK_DISABLED=true` where the mfw daemon runs.
-
 ## How long data is kept
 
 - The scanner deletes the working directories for submitted files when each scan finishes. <!-- TODO: retention from fragscan owners -->
 - The Shadow review service deletes job input when the job completes and keeps the encrypted result briefly; Semgrep has not yet published the exact period. <!-- TODO: retention from fragscan owners -->
 - The local session mailbox is deleted at session end. One that a session left behind is deleted after 24 idle hours when telemetry is on.
 - Telemetry retention at `telemetry.semgrep.dev`: not yet published. <!-- TODO: retention for telemetry.semgrep.dev from fragscan owners -->
-- Retention of mfw package checks and exception requests: not yet published. <!-- TODO: retention for mfw package checks and exception requests from mfw owners -->
 
 To stop Guardian scanning, StopRewake, and all other Guardian hooks, disable the Semgrep plugin in Claude Code’s `/plugin` manager and restart the session.
 
