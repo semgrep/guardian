@@ -1,0 +1,28 @@
+{
+  "description": "Semgrep Guardian for oh-my-pi: scans the code your agent writes, as it writes it.",
+  "files": [
+    "guardian.js",
+    ".mcp.json",
+    "plugin.json",
+    "scripts/",
+    "README.md",
+    "LICENSE",
+    "PRIVACY.md"
+  ],
+  "keywords": [
+    "omp",
+    "oh-my-pi",
+    "semgrep",
+    "security"
+  ],
+  "name": "@semgrep/guardian-omp",
+  "omp": {
+    "extensions": [
+      "./guardian.js"
+    ],
+    "name": "semgrep-guardian"
+  },
+  "private": true,
+  "type": "module",
+  "version": "2.10.130"
+}

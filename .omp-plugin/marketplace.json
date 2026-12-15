@@ -1,0 +1,13 @@
+{
+  "name": "semgrep-marketplace",
+  "owner": {
+    "name": "Semgrep"
+  },
+  "plugins": [
+    {
+      "name": "semgrep",
+      "source": "./omp",
+      "description": "Semgrep Guardian for oh-my-pi: scans agent-generated code for security vulnerabilities."
+    }
+  ]
+}

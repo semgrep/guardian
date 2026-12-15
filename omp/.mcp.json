@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "guardian": {
+      "command": "./scripts/hook",
+      "args": ["omp", "mcp"]
+    }
+  }
+}
