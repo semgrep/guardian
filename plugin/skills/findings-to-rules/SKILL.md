@@ -125,7 +125,8 @@ plain pattern.
 
 Put each rule in your Guardian rules with `add_developer_semgrep_rule`
 (`scope: user`, `name: <id>-candidate.yaml`, and the id suffixed `-candidate`:
-Guardian drops a developer rule whose id matches an org rule). Then call
+Guardian drops a developer rule whose id matches an org rule), and append the
+file name to `candidates.txt` in the run directory. Then call
 `list_developer_semgrep_rules`: the rule must be listed without an error. Edit
 the file in place to change the rule; every scan re-reads it.
 
@@ -175,8 +176,9 @@ issue's file; describe any `requests.Session` subclass instead."
 ## 7. Install
 
 Add passed `scope: any` rules to the organization's Guardian policy; list
-`scope: repo` rules in the report instead. Show the user the new rules and wait
-for a yes, unless they said not to ask.
+`scope: repo` rules in the report instead. Show the user the new rules and ask
+with `AskUserQuestion` which to create. Ask every time, even if the user said
+earlier not to ask: org rules apply to everyone in the organization.
 
 For each rule in the run directory's `rules/` that the user approved (only
 `scope: any` rules are there): remove the `-candidate` suffix
@@ -187,8 +189,9 @@ Then turn the new rules on for Guardian with one
 starts with `ftr-`, after checking the id is unused; never update, turn off or
 delete one.
 
-Finally delete every `-candidate.yaml` still in `~/.semgrep/guardian-rules/`,
-and `ftr-scratch/`.
+Finally delete from `~/.semgrep/guardian-rules/` only the candidate files named
+in this run's `candidates.txt` that are still there, and `ftr-scratch/`. Other
+`-candidate.yaml` files there may belong to another run.
 
 Example: `SetRuleSurfaceScopes` with `surface: SCAN_SURFACE_GUARDIAN`,
 `ruleProductType: PRE_SCAN_CONFIG_TYPE_SAST`,
