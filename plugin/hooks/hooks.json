@@ -77,8 +77,8 @@
           },
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/hook\" auto ShadowReview --async",
-            "commandWindows": "& \"$env:CLAUDE_PLUGIN_ROOT\\scripts\\hook.exe\" auto ShadowReview --async",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/hook\" auto AIDetection --async",
+            "commandWindows": "& \"$env:CLAUDE_PLUGIN_ROOT\\scripts\\hook.exe\" auto AIDetection --async",
             "async": true,
             "asyncRewake": true,
             "timeout": 980
