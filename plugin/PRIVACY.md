@@ -3,14 +3,14 @@
 Guardian checks eligible file changes within its working directory. For direct Write and Edit operations, it skips paths ending in `.md` and paths outside that directory.
 
 - **`scanner.semgrep.ai`** receives the contents of files selected for scanning (and their previous contents when available, to identify new findings), plus lockfiles and manifests for supply chain scans. The scanner uses temporary working directories for submitted files and baseline copies and cleans up those directories when the scan finishes.
-- **`semgrep.dev`** handles login, your account and deployment details, the MCP tools, and downloads of the Guardian binary from `semgrep.dev/dist/guardian`, checked against a signed manifest before it runs.
+- **`semgrep.dev`** handles login, your account and deployment details, and the MCP tools.
 - **`telemetry.semgrep.dev`** receives OpenTelemetry traces and metrics: hook timings and outcomes, counts and file extensions of what was scanned, plugin and OS versions, and identifiers for this installation and your Semgrep account. It never receives file contents.
 
 To opt out of default telemetry, add `telemetry: false` to `~/.semgrep/guardian.yml`, or set any of `DO_NOT_TRACK`, `DISABLE_TELEMETRY` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, or set `SEMGREP_SEND_METRICS=off`. This disables the default collector and asks the scanner to skip usage metrics for your scans.
 
 Guardian leaves the collector URL override unset by default, so the opt-out above stops trace exports on a default installation. If you or your administrator explicitly set a collector URL, that collector can still receive traces after opt-out, even if the URL points to `telemetry.semgrep.dev`. To stop trace exports entirely, enable the opt-out above, unset `SEMGREP_GUARDIAN_TELEMETRY_URL` in the plugin’s environment, and remove `telemetry_url` from `~/.semgrep/guardian.yml` if present.
 
-This copy of the plugin, the one in Anthropic’s plugin directory, has no **Update** hook and never updates itself. It installs only the Guardian version that matches the plugin’s own version, and runs that one or a newer one that a later update of this plugin installed. On first use it downloads that binary from `semgrep.dev/dist/guardian`, verifies the signature on that version’s release manifest, which ships inside the plugin, with an embedded public key, and checks the binary’s SHA-256 digest against it. A newer Guardian arrives only with a newer plugin version. If Semgrep retires your installed version, Guardian stops with an error until you update the plugin in Claude Code’s `/plugin` manager.
+This copy of the plugin, the one in Anthropic’s plugin directory, has no **Update** hook and never updates itself. It installs only the Guardian version that matches the plugin’s own version, and runs that one or a newer one that a later update of this plugin installed. On first use it downloads that binary from this version’s release on GitHub, `github.com/semgrep/guardian/releases`, which GitHub serves and so sees your IP address. It verifies the signature on that version’s release manifest, which ships inside the plugin, with an embedded public key, and checks the binary’s SHA-256 digest against it. A newer Guardian arrives only with a newer plugin version. If Semgrep retires your installed version, Guardian stops with an error until you update the plugin in Claude Code’s `/plugin` manager.
 
 Semgrep builds release binaries using GitHub’s SLSA v1 Build Level 3 workflow pattern. After automated tests pass, a reusable GitHub Actions workflow builds each binary and signs a provenance attestation that links its digest to the source commit and build workflow. A release approver authorizes publication before Semgrep signs the checksum manifest. Reviewers with access to Semgrep’s release repository can verify the attestation and inspect the test results and approval for that release. [GitHub’s SLSA Build Level 3 guidance](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/increase-security-rating)
 
@@ -33,18 +33,24 @@ Guardian submits a Shadow review only if Semgrep has enabled the Shadow feature 
 
 **Your prompts are not sent by default.** A Shadow review includes prompts you typed only when all of these hold:
 
-- Semgrep has turned on the `shadow_user_prompts` flag for your organization's deployment. It is off by default, and it applies to the whole deployment, not to individual people.
+- You have opted in yourself, by adding `ai_detection_prompts: true` to `~/.semgrep/guardian.yml` on your machine. It is off by default, and nobody can turn it on for you from the Semgrep app.
+- Semgrep has also turned on the `shadow_user_prompts` flag for your organization's deployment. The flag alone sends nothing.
 - Telemetry is not opted out.
 - The session runs in Claude Code or Codex.
 
-When they hold, ShadowReview reads the session transcript on your machine and keeps the prompts that started turns in which the agent edited, or tried to edit, files. In Claude Code it keeps only prompts Claude Code marks as typed by a person, skips text it flags as not typed by you, and sends no prompts at all from a transcript that does not record who typed them. In Codex it skips turns that Codex records as started by something other than you; in some Codex hosts that don't record who started a turn, messages the host sends on your behalf can be included. It sends at most the 20 most recent of those prompts, cuts each one to 8 KiB, and sends at most 32 KiB of prompt text per review. The prompts travel with the review to the scanner and follow the same storage as the rest of the review input. To keep your prompts from being sent, opt out of telemetry as described above or set `shadow_opt_out: true`.
+When they hold, ShadowReview reads the session transcript on your machine and keeps the prompts that started turns in which the agent edited, or tried to edit, files. In Claude Code it keeps only prompts Claude Code marks as typed by a person, skips text it flags as not typed by you, and sends no prompts at all from a transcript that does not record who typed them. In Codex it skips turns that Codex records as started by something other than you; in some Codex hosts that don't record who started a turn, messages the host sends on your behalf can be included. It sends at most the 20 most recent of those prompts, cuts each one to 8 KiB, and sends at most 32 KiB of prompt text per review. The prompts travel with the review to the scanner and are handled like the code in it.
+
+**Semgrep does not log your prompts or keep them after the review.** They are held encrypted with the rest of the review input and deleted with it when the job ends. They are never written to logs, telemetry or scan records, which only count how many prompts a review had. Like the code in a review, they are sent to a model provider, with the provider’s response storage turned off. The one exception covers Semgrep’s own internal organizations, where debugging telemetry can include a model-written summary of what the prompts asked for.
+
+To stop sending prompts, remove `ai_detection_prompts` from `~/.semgrep/guardian.yml`. Opting out of telemetry as described above or setting `shadow_opt_out: true` also stops them.
 
 ## How long data is kept
 
-- The scanner deletes the working directories for submitted files when each scan finishes. <!-- TODO: retention from fragscan owners -->
-- The Shadow review service deletes job input when the job completes and keeps the encrypted result briefly; Semgrep has not yet published the exact period. <!-- TODO: retention from fragscan owners -->
+- The scanner deletes the working directories for submitted files when each scan finishes.
+- For your organization's Guardian reports, Semgrep can keep a record of each completed scan: its time, your organization, this installation's identifier, your Semgrep user ID and email, and which rules matched. It holds no code and no file paths, and it does not expire automatically.
+- The Shadow review service deletes a job's input, including any prompts you opted in to sending, when the job ends. It keeps the encrypted result and the job’s status records for one hour after that.
 - The local session mailbox is deleted at session end. One that a session left behind is deleted after 24 idle hours when telemetry is on.
-- Telemetry retention at `telemetry.semgrep.dev`: not yet published. <!-- TODO: retention for telemetry.semgrep.dev from fragscan owners -->
+- Telemetry sent to `telemetry.semgrep.dev`: traces are kept for 30 days and metrics for 15 months.
 
 To stop Guardian scanning, StopRewake, and all other Guardian hooks, disable the Semgrep plugin in Claude Code’s `/plugin` manager and restart the session.
 
