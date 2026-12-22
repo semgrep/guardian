@@ -75,14 +75,16 @@ Guardian’s hooks scan eligible changes as the agent works and return findings 
 
 See [Guardian data and privacy](plugin/PRIVACY.md) for destinations, background hooks and opt-out settings, and the [Semgrep Privacy Notice](https://semgrep.dev/legal/privacy/) for the company policy. For licensing, see the [Semgrep Terms of Service](https://semgrep.dev/legal/terms/) and the [packaged license notice](plugin/LICENSE).
 
+The plugin ships a small launcher. When a session first starts, the launcher downloads the Guardian
+program for your computer from this version's
+[GitHub release](https://github.com/semgrep/guardian/releases) and checks it against the signed
+manifest in `plugin/pin/` before running it. Guardian does not update itself: a newer version
+arrives only when you update the plugin in Claude Code's `/plugin` manager.
+
 To check versions, ask your agent to call Guardian's `version` tool. It reports
 the running MCP binary, the installed plugin package, and the binary new hooks
 would launch. If `restart_required` is true, reconnect Guardian's MCP server to
-pick up that binary. It also checks for a newer release and suggests installing it;
-ask your agent to call the `update` tool to do that right away, even with
-auto-update off. The version check works without login; unavailable metadata is
-omitted. The plugin manager's version identifies the package and can
-differ from the binary after an automatic update.
+pick up that binary. The version check works without login.
 
 
 ## Rolling out Guardian across your team
