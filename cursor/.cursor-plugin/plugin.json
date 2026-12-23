@@ -1,0 +1,20 @@
+{
+  "author": {
+    "name": "Semgrep",
+    "url": "https://semgrep.dev"
+  },
+  "description": "Semgrep Guardian: scans agent-written code for security vulnerabilities. Ships compiled Guardian programs and runs hooks on tool use and session events. Privacy: https://github.com/semgrep/guardian/blob/develop/plugin/PRIVACY.md",
+  "displayName": "Semgrep Guardian",
+  "homepage": "https://semgrep.dev/docs/guardian",
+  "keywords": [
+    "security",
+    "semgrep",
+    "sast",
+    "sca",
+    "secrets"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
+  "name": "guardian-cursor",
+  "repository": "https://github.com/semgrep/guardian",
+  "version": "2.10.148"
+}
