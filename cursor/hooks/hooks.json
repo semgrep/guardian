@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "matcher": "Shell|Write",
+        "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/hook\" cursor preToolUse",
+        "timeout": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "matcher": "Shell|Write",
+        "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/hook\" cursor postToolUse --async",
+        "timeout": 15
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/hook\" cursor sessionStart",
+        "timeout": 5
+      }
+    ],
+    "stop": [
+      {
+        "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/hook\" cursor stop",
+        "timeout": 35
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/hook\" cursor sessionEnd",
+        "timeout": 5
+      }
+    ]
+  }
+}
