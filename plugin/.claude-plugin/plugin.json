@@ -3,10 +3,10 @@
     "name": "Semgrep",
     "url": "https://github.com/semgrep"
   },
-  "description": "Semgrep Guardian: scans agent-written code for security vulnerabilities. Ships compiled Guardian programs and runs hooks on tool use and session events. Privacy: https://github.com/semgrep/guardian/blob/directory/plugin/PRIVACY.md",
+  "description": "Semgrep Guardian: scans agent-written code for security vulnerabilities. Ships compiled Guardian programs and runs hooks on tool use, prompts, and session events. Privacy: https://github.com/semgrep/guardian/blob/directory/plugin/PRIVACY.md",
   "displayName": "Semgrep Guardian",
   "homepage": "https://github.com/semgrep/guardian",
   "license": "SEE LICENSE IN LICENSE",
   "name": "semgrep",
-  "version": "2.10.104"
+  "version": "2.10.148"
 }
