@@ -5,5 +5,5 @@
   },
   "description": "Semgrep Guardian: scans agent-written code for security vulnerabilities. Ships compiled Guardian programs and runs hooks on tool use, prompts, and session events. Privacy: https://github.com/semgrep/guardian/blob/develop/plugin/PRIVACY.md",
   "name": "guardian-copilot",
-  "version": "2.10.130"
+  "version": "2.10.148"
 }

@@ -8,7 +8,9 @@
 # no shell is required there at all.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
-if [ -n "$WSL_DISTRO_NAME" ]; then
+# Kiro CLI in WSL is a Linux binary reading Linux ~/.kiro/hooks and running /bin/sh,
+# so keep it on the Linux binary rather than jumping into Windows hook.exe.
+if [ -n "$WSL_DISTRO_NAME" ] && [ "${1:-}" != "kiro" ]; then
   exec "$DIR/hook.exe" "$@"
 fi
 
